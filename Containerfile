@@ -12,11 +12,6 @@ ENV DEBIAN_FRONTEND=noninteractive
 # ---- System packages ----
 # openjdk-17 stays installed for projects that pin a JDK 17 toolchain; JDK 21 (below) is the
 # default JDK. unzip/wget are needed by sdkmanager.
-# NDK host tools (clang wrappers, codegen binaries) are prebuilt for x86_64.
-# On the ARM Podman VM we need QEMU user-mode emulation + the x86_64 dynamic
-# linker so the kernel can transparently execute those foreign binaries via
-# binfmt_misc. Without these two packages the NDK C/C++ build fails with:
-#   qemu-x86_64-static: Could not open '/lib64/ld-linux-x86-64.so.2'
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       ca-certificates \
@@ -36,6 +31,22 @@ RUN apt-get update && \
       procps \
       openjdk-17-jdk-headless \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ---- x86_64 runtime for NDK/CMake host tools on arm64 ----
+# The SDK's NDK (clang, lld) and CMake/Ninja are prebuilt for Linux x86_64 only. The Podman VM
+# already runs foreign binaries through its binfmt_misc QEMU handler, but they also need the
+# x86_64 loader and libs inside the image, or they fail with:
+#   qemu-x86_64-static: Could not open '/lib64/ld-linux-x86-64.so.2'
+# Debian multiarch provides them. No-op on amd64 hosts. Expect emulated tools to run several
+# times slower than native.
+RUN set -eux; \
+    if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+        dpkg --add-architecture amd64; \
+        apt-get update; \
+        apt-get install -y --no-install-recommends libc6:amd64 libstdc++6:amd64 zlib1g:amd64; \
+        apt-get clean; rm -rf /var/lib/apt/lists/*; \
+        test -e /lib64/ld-linux-x86-64.so.2; \
+    fi
 
 # ---- Non-root user matching the host UID/GID (pass via build args) ----
 ARG USERNAME=sandbox
@@ -97,13 +108,16 @@ ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tool
 
 # Download cmdline-tools as root, install SDK packages as root into /opt.
 # The directory is made world-readable so the non-root user can invoke sdkmanager/gradle.
-# Pinned to cmdline-tools 24.0. To bump, take the build number and <checksum> (SHA-1, the only
-# hash Google publishes there) of the newest cmdline-tools linux archive in
-# https://dl.google.com/android/repository/repository2-3.xml. The zip is arch-independent.
+# Pinned to cmdline-tools 20.0, the last release whose sdkmanager is pure Java. Newer releases
+# turn sdkmanager into a shim for the native Android CLI ("android" binary), which Google ships
+# for Linux x86_64 only, so it can't run on the arm64 Podman VM. Don't bump past 20.0 (and don't
+# run "sdkmanager --update", which would) until Android CLI ships for linux arm64.
+# To bump, take the build number and <checksum> (SHA-1, the only hash Google publishes there) of
+# the cmdline-tools linux archive in https://dl.google.com/android/repository/repository2-3.xml.
 # Google ships the zip with a top-level folder called "cmdline-tools"; rename to "latest"
 # so sdkmanager's self-update mechanism works correctly.
-ARG ANDROID_CMDLINE_TOOLS_BUILD=17093898
-ARG ANDROID_CMDLINE_TOOLS_SHA1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
+ARG ANDROID_CMDLINE_TOOLS_BUILD=14742923
+ARG ANDROID_CMDLINE_TOOLS_SHA1=48833c34b761c10cb20bcd16582129395d121b27
 RUN set -eux; \
     : "${ANDROID_CMDLINE_TOOLS_BUILD:?must be set}" "${ANDROID_CMDLINE_TOOLS_SHA1:?must be set}"; \
     mkdir -p "${ANDROID_HOME}/cmdline-tools"; \
@@ -119,7 +133,7 @@ RUN set -eux; \
 # --no_https is omitted intentionally; the image build environment has outbound HTTPS.
 # Give the sandbox user full ownership of the SDK so that sdkmanager can still
 # be invoked at runtime (e.g. to install extra packages) without sudo.
-RUN yes | sdkmanager --licenses >/dev/null 2>&1 || true && \
+RUN yes | sdkmanager --licenses >/dev/null && \
     sdkmanager \
       "platform-tools" \
       "platforms;android-${ANDROID_API_LEVEL}" \

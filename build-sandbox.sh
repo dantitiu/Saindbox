@@ -23,6 +23,8 @@ podman build -f Containerfile -t "${IMAGE_NAME}:${IMAGE_TAG}" \
 
 echo "Build successful: ${IMAGE_NAME}:${IMAGE_TAG}"
 
-# Sanity-check the default JDK (JDK 21) and glab inside the new image.
+# Sanity-check the default JDK (JDK 21), glab and the x86_64 NDK toolchain inside the new image.
 podman run --rm --pull=never --entrypoint java "${IMAGE_NAME}:${IMAGE_TAG}" -version
 podman run --rm --pull=never --entrypoint glab "${IMAGE_NAME}:${IMAGE_TAG}" --version
+podman run --rm --pull=never --entrypoint sh "${IMAGE_NAME}:${IMAGE_TAG}" \
+  -c '"${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version'
