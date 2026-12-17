@@ -97,17 +97,23 @@ ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tool
 
 # Download cmdline-tools as root, install SDK packages as root into /opt.
 # The directory is made world-readable so the non-root user can invoke sdkmanager/gradle.
-# Scrape the canonical Linux download URL directly from the Android Studio downloads page.
-# This avoids hardcoding a build number that Google rotates with every release.
+# Build number and checksum are pinned (scraping developer.android.com/studio broke when the page
+# changed). To bump: in https://dl.google.com/android/repository/repository2-3.xml find the
+# newest remotePackage path="cmdline-tools;X.Y" and copy the build number from its linux
+# archive URL (commandlinetools-linux-<build>_latest.zip) and that archive's <checksum>.
+# Google's repository XML only publishes SHA-1 (it is what sdkmanager itself verifies), hence
+# sha1sum rather than sha256sum. Current pin: cmdline-tools 24.0.
+# The zip is architecture-independent (pure Java), so one checksum covers amd64 and arm64.
 # Google ships the zip with a top-level folder called "cmdline-tools"; rename to "latest"
 # so sdkmanager's self-update mechanism works correctly.
+ARG ANDROID_CMDLINE_TOOLS_BUILD=17093898
+ARG ANDROID_CMDLINE_TOOLS_SHA1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
 RUN set -eux; \
+    : "${ANDROID_CMDLINE_TOOLS_BUILD:?must be set}" "${ANDROID_CMDLINE_TOOLS_SHA1:?must be set}"; \
     mkdir -p "${ANDROID_HOME}/cmdline-tools"; \
-    TOOLS_URL="$(curl -fsSL https://developer.android.com/studio \
-        | grep -o 'https://dl.google.com/android/repository/commandlinetools-linux-[0-9]*_latest\.zip' \
-        | head -1)"; \
-    echo "Downloading cmdline-tools from: ${TOOLS_URL}"; \
-    wget -q "${TOOLS_URL}" -O /tmp/cmdline-tools.zip; \
+    curl -fsSL -o /tmp/cmdline-tools.zip \
+        "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_BUILD}_latest.zip"; \
+    echo "${ANDROID_CMDLINE_TOOLS_SHA1}  /tmp/cmdline-tools.zip" | sha1sum -c -; \
     unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools"; \
     mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest"; \
     rm /tmp/cmdline-tools.zip; \
