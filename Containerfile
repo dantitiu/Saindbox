@@ -12,11 +12,6 @@ ENV DEBIAN_FRONTEND=noninteractive
 # ---- System packages ----
 # openjdk-17 stays installed for projects that pin a JDK 17 toolchain; JDK 21 (below) is the
 # default JDK. unzip/wget are needed by sdkmanager.
-# NDK host tools (clang wrappers, codegen binaries) are prebuilt for x86_64.
-# On the ARM Podman VM we need QEMU user-mode emulation + the x86_64 dynamic
-# linker so the kernel can transparently execute those foreign binaries via
-# binfmt_misc. Without these two packages the NDK C/C++ build fails with:
-#   qemu-x86_64-static: Could not open '/lib64/ld-linux-x86-64.so.2'
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       ca-certificates \
@@ -36,6 +31,22 @@ RUN apt-get update && \
       procps \
       openjdk-17-jdk-headless \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ---- x86_64 runtime for NDK/CMake host tools on arm64 ----
+# The SDK's NDK (clang, lld) and CMake/Ninja are prebuilt for Linux x86_64 only. The Podman VM
+# already runs foreign binaries through its binfmt_misc QEMU handler, but they also need the
+# x86_64 loader and libs inside the image, or they fail with:
+#   qemu-x86_64-static: Could not open '/lib64/ld-linux-x86-64.so.2'
+# Debian multiarch provides them. No-op on amd64 hosts. Expect emulated tools to run several
+# times slower than native.
+RUN set -eux; \
+    if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+        dpkg --add-architecture amd64; \
+        apt-get update; \
+        apt-get install -y --no-install-recommends libc6:amd64 libstdc++6:amd64 zlib1g:amd64; \
+        apt-get clean; rm -rf /var/lib/apt/lists/*; \
+        test -e /lib64/ld-linux-x86-64.so.2; \
+    fi
 
 # ---- Non-root user matching the host UID/GID (pass via build args) ----
 ARG USERNAME=sandbox
