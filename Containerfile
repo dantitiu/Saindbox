@@ -97,13 +97,16 @@ ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tool
 
 # Download cmdline-tools as root, install SDK packages as root into /opt.
 # The directory is made world-readable so the non-root user can invoke sdkmanager/gradle.
-# Pinned to cmdline-tools 24.0. To bump, take the build number and <checksum> (SHA-1, the only
-# hash Google publishes there) of the newest cmdline-tools linux archive in
-# https://dl.google.com/android/repository/repository2-3.xml. The zip is arch-independent.
+# Pinned to cmdline-tools 20.0, the last release whose sdkmanager is pure Java. Newer releases
+# turn sdkmanager into a shim for the native Android CLI ("android" binary), which Google ships
+# for Linux x86_64 only, so it can't run on the arm64 Podman VM. Don't bump past 20.0 (and don't
+# run "sdkmanager --update", which would) until Android CLI ships for linux arm64.
+# To bump, take the build number and <checksum> (SHA-1, the only hash Google publishes there) of
+# the cmdline-tools linux archive in https://dl.google.com/android/repository/repository2-3.xml.
 # Google ships the zip with a top-level folder called "cmdline-tools"; rename to "latest"
 # so sdkmanager's self-update mechanism works correctly.
-ARG ANDROID_CMDLINE_TOOLS_BUILD=17093898
-ARG ANDROID_CMDLINE_TOOLS_SHA1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
+ARG ANDROID_CMDLINE_TOOLS_BUILD=14742923
+ARG ANDROID_CMDLINE_TOOLS_SHA1=48833c34b761c10cb20bcd16582129395d121b27
 RUN set -eux; \
     : "${ANDROID_CMDLINE_TOOLS_BUILD:?must be set}" "${ANDROID_CMDLINE_TOOLS_SHA1:?must be set}"; \
     mkdir -p "${ANDROID_HOME}/cmdline-tools"; \
@@ -119,7 +122,7 @@ RUN set -eux; \
 # --no_https is omitted intentionally; the image build environment has outbound HTTPS.
 # Give the sandbox user full ownership of the SDK so that sdkmanager can still
 # be invoked at runtime (e.g. to install extra packages) without sudo.
-RUN yes | sdkmanager --licenses >/dev/null 2>&1 || true && \
+RUN yes | sdkmanager --licenses >/dev/null && \
     sdkmanager \
       "platform-tools" \
       "platforms;android-${ANDROID_API_LEVEL}" \
