@@ -97,13 +97,9 @@ ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tool
 
 # Download cmdline-tools as root, install SDK packages as root into /opt.
 # The directory is made world-readable so the non-root user can invoke sdkmanager/gradle.
-# Build number and checksum are pinned (scraping developer.android.com/studio broke when the page
-# changed). To bump: in https://dl.google.com/android/repository/repository2-3.xml find the
-# newest remotePackage path="cmdline-tools;X.Y" and copy the build number from its linux
-# archive URL (commandlinetools-linux-<build>_latest.zip) and that archive's <checksum>.
-# Google's repository XML only publishes SHA-1 (it is what sdkmanager itself verifies), hence
-# sha1sum rather than sha256sum. Current pin: cmdline-tools 24.0.
-# The zip is architecture-independent (pure Java), so one checksum covers amd64 and arm64.
+# Pinned to cmdline-tools 24.0. To bump, take the build number and <checksum> (SHA-1, the only
+# hash Google publishes there) of the newest cmdline-tools linux archive in
+# https://dl.google.com/android/repository/repository2-3.xml. The zip is arch-independent.
 # Google ships the zip with a top-level folder called "cmdline-tools"; rename to "latest"
 # so sdkmanager's self-update mechanism works correctly.
 ARG ANDROID_CMDLINE_TOOLS_BUILD=17093898
