@@ -19,6 +19,8 @@ To pick up a newer JDK 21 update, rebuild with `build-sandbox.sh`; the `JDK21_IM
 ### GitLab CLI:
 `glab` is installed from the official GitLab release `.deb` (Debian bookworm doesn't package it). The version and per-architecture SHA-256 are pinned by the `GLAB_*` build args in the `Containerfile`; to upgrade, bump all three using the release's `checksums.txt`, then rebuild. Run `glab auth login` inside the container (the login lives in the container, like the Claude Code login).
 
+Android SDK cmdline-tools are pinned the same way by `ANDROID_CMDLINE_TOOLS_BUILD` and `ANDROID_CMDLINE_TOOLS_SHA1` in the `Containerfile`; take both from the newest `cmdline-tools` linux archive in `https://dl.google.com/android/repository/repository2-3.xml`.
+
 ### Updating the image:
 The container is kept between runs and stays pinned to the image and mounts it was created from, so rebuilding the image or adding a bridge repo doesn't change an existing container.
 After running `build-sandbox.sh` again, or when a bridge mount is missing, `run-sandbox.sh` detects it and offers to recreate the container (or run `run-sandbox.sh --recreate` to skip the prompt).
