@@ -16,6 +16,9 @@ The image ships two JDKs under `/usr/lib/jvm`:
 
 To pick up a newer JDK 21 update, rebuild with `build-sandbox.sh`; the `JDK21_IMAGE` build arg in the `Containerfile` can pin an exact Temurin tag.
 
+### GitLab CLI:
+`glab` is installed from the official GitLab release `.deb` (Debian bookworm doesn't package it). The version and per-architecture SHA-256 are pinned by the `GLAB_*` build args in the `Containerfile`; to upgrade, bump all three using the release's `checksums.txt`, then rebuild. Run `glab auth login` inside the container (the login lives in the container, like the Claude Code login).
+
 ### Updating the image:
 The container is kept between runs and stays pinned to the image and mounts it was created from, so rebuilding the image or adding a bridge repo doesn't change an existing container.
 After running `build-sandbox.sh` again, or when a bridge mount is missing, `run-sandbox.sh` detects it and offers to recreate the container (or run `run-sandbox.sh --recreate` to skip the prompt).
