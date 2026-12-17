@@ -61,6 +61,28 @@ COPY --from=jdk21 /opt/java/openjdk ${JAVA_HOME}
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 RUN java -version && javac -version
 
+# ---- GitLab CLI (glab) ----
+# Debian bookworm has no glab package and GitLab runs no apt repo, so the official .deb is taken
+# from the GitLab release (gitlab.com/gitlab-org/cli/-/releases). Version and per-arch SHA-256
+# are pinned: to bump, change all three ARGs, using the values from that release's checksums.txt.
+# The .deb only depends on git, which is installed above.
+ARG GLAB_VERSION=1.140.0
+ARG GLAB_SHA256_AMD64=ae615c2ab15169ab257f757732c52bf41ec884214d50281e03200bd70f2e0ede
+ARG GLAB_SHA256_ARM64=4c9e0359204ad51558b5c4fc8540b5b6c85681c2eec1da54585f23e815f16a0a
+RUN set -eux; \
+    ARCH="$(dpkg --print-architecture)"; \
+    case "${ARCH}" in \
+        amd64) GLAB_SHA256="${GLAB_SHA256_AMD64}" ;; \
+        arm64) GLAB_SHA256="${GLAB_SHA256_ARM64}" ;; \
+        *) echo "Unsupported architecture for glab: ${ARCH}" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/glab.deb \
+        "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_${ARCH}.deb"; \
+    echo "${GLAB_SHA256}  /tmp/glab.deb" | sha256sum -c -; \
+    dpkg -i /tmp/glab.deb; \
+    rm /tmp/glab.deb; \
+    glab --version
+
 # ---- Android SDK ----
 # Bump ANDROID_API_LEVEL here when you move to a new platform version.
 ARG ANDROID_HOME=/opt/android-sdk
